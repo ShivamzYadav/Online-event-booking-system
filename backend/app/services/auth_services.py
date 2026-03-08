@@ -35,8 +35,37 @@ class AuthService:
         user_dict["password"] = hashed_pwd
 
         user_id = await UserModel.create_user(user_dict)
+        
+        # Get the created user to return with token
+        user = await UserModel.get_by_id(user_id)
+        
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to retrieve user after creation"
+            )
+        
+        # Create JWT token for immediate login
+        access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        token = create_access_token(
+            data={
+                "sub": str(user.get("_id")),
+                "role": user.get("role"),
+                "email": user.get("email")
+            },
+            expires_delta=access_token_expires
+        )
 
-        return {"message": "User registered successfully", "user_id": user_id}
+        return {
+            "access_token": token,
+            "token_type": "bearer",
+            "user": {
+                "id": str(user.get("_id")),
+                "name": user.get("name"),
+                "email": user.get("email"),
+                "role": user.get("role")
+            }
+        }
 
     # -----------------------------
     # Login User
@@ -64,9 +93,9 @@ class AuthService:
 
         token = create_access_token(
             data={
-                "sub": str(user["_id"]),
-                "role": user["role"],
-                "email": user["email"]
+                "sub": str(user.get("_id")),
+                "role": user.get("role"),
+                "email": user.get("email")
             },
             expires_delta=access_token_expires
         )
@@ -75,10 +104,10 @@ class AuthService:
             "access_token": token,
             "token_type": "bearer",
             "user": {
-                "id": str(user["_id"]),
-                "name": user["name"],
-                "email": user["email"],
-                "role": user["role"],
-                "is_active": user["is_active"]
+                "id": str(user.get("_id")),
+                "name": user.get("name"),
+                "email": user.get("email"),
+                "role": user.get("role"),
+                "is_active": user.get("is_active")
             }
         }
